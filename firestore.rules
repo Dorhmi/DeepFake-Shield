@@ -1,0 +1,164 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global primitives ----
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwnerUid(uid) {
+      return isSignedIn() && uid == request.auth.uid;
+    }
+
+    // ---- Validation blueprints (no existing()/diff() inside helpers) ----
+    function isValidCandidateStatus(status) {
+      return status in ['nouveau', 'en_analyse', 'verifie', 'entretien_direct', 'non_retenu'];
+    }
+
+    function isValidCandidate(data) {
+      return data is map
+        && data.keys().hasAll(['ownerId', 'fullName', 'roleTitle', 'email', 'status', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'fullName', 'roleTitle', 'email', 'status', 'notes', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
+        && data.roleTitle is string && data.roleTitle.size() >= 1 && data.roleTitle.size() <= 120
+        && data.email is string && data.email.size() <= 160
+        && data.status is string && isValidCandidateStatus(data.status)
+        && data.notes is string && data.notes.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data is map
+        && data.keys().hasAll([
+          'ownerId', 'candidateId', 'candidateName', 'roleTitle',
+          'fileName', 'fileSizeBytes', 'mimeType', 'mediaType',
+          'durationSec', 'sha256', 'analysisMode',
+          'verdict', 'riskLevel', 'confidenceScore',
+          'executiveSummary', 'signals', 'technicalChecks',
+          'transcriptExcerpt', 'interviewQuestions', 'limitations',
+          'recruiterContext', 'decision', 'privateNotes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'candidateId', 'candidateName', 'roleTitle',
+          'fileName', 'fileSizeBytes', 'mimeType', 'mediaType',
+          'durationSec', 'sha256', 'analysisMode',
+          'verdict', 'riskLevel', 'confidenceScore',
+          'executiveSummary', 'signals', 'technicalChecks',
+          'transcriptExcerpt', 'interviewQuestions', 'limitations',
+          'recruiterContext', 'decision', 'privateNotes',
+          'audioMetrics', 'videoMetrics',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.candidateId is string && isValidId(data.candidateId)
+        && data.candidateName is string && data.candidateName.size() <= 120
+        && data.roleTitle is string && data.roleTitle.size() <= 120
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180
+        && data.fileSizeBytes is number && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 200000000
+        && data.mimeType is string && data.mimeType.size() <= 80
+        && data.mediaType in ['video', 'audio']
+        && data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 14400
+        && data.sha256 is string && data.sha256.size() <= 64
+        && data.analysisMode in ['native_media', 'frames_and_metrics']
+        && data.verdict in ['authentique_probable', 'verification_recommandee', 'indices_manipulation']
+        && data.riskLevel in ['faible', 'modere', 'eleve']
+        && data.confidenceScore is int && data.confidenceScore >= 0 && data.confidenceScore <= 100
+        && data.executiveSummary is string && data.executiveSummary.size() <= 2500
+        && data.signals is list && data.signals.size() <= 12
+        && (data.signals.size() == 0 || data.signals[0] is map)
+        && data.technicalChecks is list && data.technicalChecks.size() <= 12
+        && (data.technicalChecks.size() == 0 || data.technicalChecks[0] is map)
+        && data.transcriptExcerpt is string && data.transcriptExcerpt.size() <= 2500
+        && data.interviewQuestions is list && data.interviewQuestions.size() <= 8
+        && (data.interviewQuestions.size() == 0 || data.interviewQuestions[0] is string)
+        && data.limitations is string && data.limitations.size() <= 1500
+        && data.recruiterContext is string && data.recruiterContext.size() <= 800
+        && data.decision in ['en_attente', 'valide', 'entretien_direct', 'rejete']
+        && data.privateNotes is string && data.privateNotes.size() <= 2000
+        && (!('audioMetrics' in data) || data.audioMetrics == null || data.audioMetrics is map)
+        && (!('videoMetrics' in data) || data.videoMetrics == null || data.videoMetrics is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Candidates collection ----
+    match /candidates/{candidateId} {
+      allow get: if isSignedIn() && isValidId(candidateId) && isOwnerUid(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(candidateId)
+        && isValidCandidate(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(candidateId)
+        && isValidCandidate(incoming())
+        && isOwnerUid(existing().ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: update candidate profile, status, or notes
+          incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'roleTitle', 'email', 'status', 'notes', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(candidateId) && isOwnerUid(existing().ownerId);
+    }
+
+    // ---- Reports collection ----
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && isOwnerUid(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidReport(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/candidates/$(incoming().candidateId))
+        && get(/databases/$(database)/documents/candidates/$(incoming().candidateId)).data.ownerId == request.auth.uid;
+
+      allow update: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidReport(incoming())
+        && isOwnerUid(existing().ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().candidateId == existing().candidateId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: recruiter updates hiring decision & private notes only
+          incoming().diff(existing()).affectedKeys().hasOnly(['decision', 'privateNotes', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(reportId) && isOwnerUid(existing().ownerId);
+    }
+  }
+}

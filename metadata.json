@@ -1,0 +1,6 @@
+{
+  "name": "Véris",
+  "description": "Plateforme d'aide au recrutement pour analyser les vidéos et audios de candidats afin de détecter des indices de manipulation par intelligence artificielle.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,224 @@
+{
+  "entities": {
+    "Candidate": {
+      "title": "Candidate",
+      "description": "Dossier candidat géré par un recruteur dans DeepFake Shield.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID Firebase Auth du recruteur propriétaire du dossier."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Nom complet du candidat."
+        },
+        "roleTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Intitulé du poste visé."
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Adresse email du candidat (optionnelle, visible uniquement par le propriétaire)."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "nouveau",
+            "en_analyse",
+            "verifie",
+            "entretien_direct",
+            "non_retenu"
+          ],
+          "description": "Statut du parcours de vérification du candidat."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Notes internes du recruteur sur ce candidat."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Horodatage serveur de création (immuable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Horodatage serveur de dernière mise à jour."
+        }
+      },
+      "required": [
+        "ownerId",
+        "fullName",
+        "roleTitle",
+        "email",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AnalysisReport": {
+      "title": "AnalysisReport",
+      "description": "Rapport d'analyse média (vidéo ou audio) rattaché à un candidat.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "candidateId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "candidateName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "roleTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "fileSizeBytes": {
+          "type": "number"
+        },
+        "mimeType": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["video", "audio"]
+        },
+        "durationSec": {
+          "type": "number"
+        },
+        "sha256": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "analysisMode": {
+          "type": "string",
+          "enum": ["native_media", "frames_and_metrics"]
+        },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "authentique_probable",
+            "verification_recommandee",
+            "indices_manipulation"
+          ]
+        },
+        "riskLevel": {
+          "type": "string",
+          "enum": ["faible", "modere", "eleve"]
+        },
+        "confidenceScore": {
+          "type": "integer"
+        },
+        "executiveSummary": {
+          "type": "string",
+          "maxLength": 2500
+        },
+        "signals": {
+          "type": "array",
+          "description": "Liste bornée des indices observés (max 12)."
+        },
+        "technicalChecks": {
+          "type": "array",
+          "description": "Liste bornée des contrôles techniques (max 12)."
+        },
+        "transcriptExcerpt": {
+          "type": "string",
+          "maxLength": 2500
+        },
+        "interviewQuestions": {
+          "type": "array",
+          "description": "Questions recommandées pour l'entretien en direct (max 8)."
+        },
+        "limitations": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "recruiterContext": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "decision": {
+          "type": "string",
+          "enum": [
+            "en_attente",
+            "valide",
+            "entretien_direct",
+            "rejete"
+          ]
+        },
+        "privateNotes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "candidateId",
+        "candidateName",
+        "roleTitle",
+        "fileName",
+        "fileSizeBytes",
+        "mimeType",
+        "mediaType",
+        "durationSec",
+        "sha256",
+        "analysisMode",
+        "verdict",
+        "riskLevel",
+        "confidenceScore",
+        "executiveSummary",
+        "signals",
+        "technicalChecks",
+        "transcriptExcerpt",
+        "interviewQuestions",
+        "limitations",
+        "recruiterContext",
+        "decision",
+        "privateNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/candidates/{candidateId}": {
+      "schema": { "$ref": "#/entities/Candidate" },
+      "description": "Dossiers candidats privés appartenant au recruteur authentifié."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/AnalysisReport" },
+      "description": "Rapports d'analyse vidéo/audio rattachés à un candidat du recruteur."
+    }
+  }
+}
